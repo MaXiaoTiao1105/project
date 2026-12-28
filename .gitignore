@@ -1,0 +1,31 @@
+# Local research notes & drafts
+doc/
+idea*.md
+
+# External repositories, local experiments & benchmark runs
+external/
+experiments/
+runs/
+
+# OS & editor files
+.DS_Store
+*.swp
+*~
+
+# Python build, virtual environments & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.env
+
+# Logs & bulky data artifacts
+*.log
+*.parquet
+*.pkl
+*.npz
