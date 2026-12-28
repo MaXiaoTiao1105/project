@@ -1,0 +1,41 @@
+{
+  "stage_a_debug": [
+    "cumulative_simpson_multid",
+    "discrete_log",
+    "eigenvectors_complex"
+  ],
+  "stage_b_stress": [
+    "kmeans",
+    "matrix_sqrt",
+    "randomized_svd",
+    "aes_gcm_encryption",
+    "chacha_encryption",
+    "sha256_hashing",
+    "ode_hodgkinhuxley",
+    "ode_lotkavolterra",
+    "cholesky_factorization",
+    "kernel_density_estimation",
+    "minimum_spanning_tree",
+    "aircraft_wing_design"
+  ],
+  "stage_c_general": [
+    "lasso",
+    "pca",
+    "quantile_regression",
+    "affine_transform_2d",
+    "articulation_points",
+    "battery_scheduling",
+    "btsp",
+    "capacitated_facility_location",
+    "channel_capacity",
+    "chebyshev_center",
+    "clustering_outliers",
+    "communicability",
+    "convex_hull",
+    "count_connected_components",
+    "cumulative_simpson_1d",
+    "cvar_projection",
+    "cyclic_independent_set",
+    "delaunay"
+  ]
+}

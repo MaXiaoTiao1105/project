@@ -1,0 +1,112 @@
+{
+  "host": "amax",
+  "captured_at_utc": "2026-12-28T12:12:54Z",
+  "nvidia_smi": {
+    "returncode": 0,
+    "stdout": "0, NVIDIA A100-SXM4-40GB, 40960 MiB, 1 MiB, 0 %\n1, NVIDIA A100-SXM4-40GB, 40960 MiB, 659 MiB, 15 %\n2, NVIDIA A100-SXM4-40GB, 40960 MiB, 659 MiB, 13 %\n3, NVIDIA A100-SXM4-40GB, 40960 MiB, 659 MiB, 15 %\n4, NVIDIA A100-SXM4-40GB, 40960 MiB, 5195 MiB, 55 %\n5, NVIDIA A100-SXM4-40GB, 40960 MiB, 659 MiB, 14 %\n6, NVIDIA A100-SXM4-40GB, 40960 MiB, 24373 MiB, 100 %\n7, NVIDIA A100-SXM4-40GB, 40960 MiB, 6261 MiB, 88 %",
+    "stderr": ""
+  },
+  "lscpu": {
+    "returncode": 0,
+    "stdout": "Architecture:                    x86_64\nCPU op-mode(s):                  32-bit, 64-bit\nByte Order:                      Little Endian\nAddress sizes:                   46 bits physical, 57 bits virtual\nCPU(s):                          112\nOn-line CPU(s) list:             0-111\nThread(s) per core:              2\nCore(s) per socket:              28\nSocket(s):                       2\nNUMA node(s):                    2\nVendor ID:                       GenuineIntel\nCPU family:                      6\nModel:                           106\nModel name:                      Intel(R) Xeon(R) Gold 6348 CPU @ 2.60GHz\nStepping:                        6\nCPU MHz:                         2700.000\nCPU max MHz:                     3500.0000\nCPU min MHz:                     800.0000\nBogoMIPS:                        5200.00\nVirtualization:                  VT-x\nL1d cache:                       2.6 MiB\nL1i cache:                       1.8 MiB\nL2 cache:                        70 MiB\nL3 cache:                        84 MiB\nNUMA node0 CPU(s):               0-27,56-83\nNUMA node1 CPU(s):               28-55,84-111\nVulnerability Itlb multihit:     Not affected\nVulnerability L1tf:              Not affected\nVulnerability Mds:               Not affected\nVulnerability Meltdown:          Not affected\nVulnerability Mmio stale data:   Mitigation; Clear CPU buffers; SMT vulnerable\nVulnerability Retbleed:          Not affected\nVulnerability Spec store bypass: Mitigation; Speculative Store Bypass disabled via prctl and seccomp\nVulnerability Spectre v1:        Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:        Mitigation; Enhanced IBRS, IBPB conditional, RSB filling, PBRSB-eIBRS SW sequence\nVulnerability Srbds:             Not affected\nVulnerability Tsx async abort:   Not affected\nFlags:                           fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid dca sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb cat_l3 invpcid_single intel_ppin ssbd mba ibrs ibpb stibp ibrs_enhanced tpr_shadow vnmi flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb intel_pt avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local split_lock_detect wbnoinvd dtherm ida arat pln pts avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg tme avx512_vpopcntdq la57 rdpid fsrm md_clear pconfig flush_l1d arch_capabilities",
+    "stderr": ""
+  },
+  "load": {
+    "uptime": {
+      "returncode": 0,
+      "stdout": "21:12:54 up 204 days, 16:27,  5 users,  load average: 29.48, 23.79, 20.97",
+      "stderr": ""
+    },
+    "proc_loadavg": "29.48 23.79 20.97 12/8457 1075443"
+  },
+  "python_environments": [
+    {
+      "python": "/data/fzy/envs/opsd/bin/python",
+      "packages": {
+        "numpy": true,
+        "scipy": true,
+        "pytest": true,
+        "vllm": true
+      }
+    },
+    {
+      "python": "/data/fzy/envs/opsd_qwen35/bin/python",
+      "packages": {
+        "numpy": true,
+        "scipy": true,
+        "pytest": true,
+        "vllm": true
+      }
+    },
+    {
+      "python": "/data/fzy/envs/past/bin/python",
+      "packages": {
+        "numpy": true,
+        "scipy": true,
+        "pytest": false,
+        "vllm": true
+      }
+    },
+    {
+      "python": "/data/fzy/envs/qwen_model_download/bin/python",
+      "packages": {
+        "numpy": false,
+        "scipy": false,
+        "pytest": false,
+        "vllm": false
+      }
+    },
+    {
+      "python": "/data/fzy/envs/shapeguard/bin/python",
+      "packages": {
+        "numpy": true,
+        "scipy": true,
+        "pytest": true,
+        "vllm": true
+      }
+    },
+    {
+      "python": "/data/fzy/miniforge3/bin/python",
+      "packages": {
+        "numpy": false,
+        "scipy": false,
+        "pytest": false,
+        "vllm": false
+      }
+    },
+    {
+      "python": "/data/fzy/mtr-env/bin/python",
+      "packages": {
+        "numpy": true,
+        "scipy": false,
+        "pytest": true,
+        "vllm": false
+      }
+    },
+    {
+      "python": "/usr/bin/python3",
+      "packages": {
+        "numpy": false,
+        "scipy": false,
+        "pytest": false,
+        "vllm": false
+      }
+    }
+  ],
+  "models_directory_entries": [
+    "Qwen3-8B",
+    "Qwen3.5-2B",
+    "Qwen3.5-9B",
+    "Qwen3.8-27B",
+    "VibeThinker-3B"
+  ],
+  "perf": {
+    "command": "perf stat -e cache-misses:u -- sleep 0.01",
+    "result": {
+      "returncode": 127,
+      "stdout": "",
+      "stderr": "/bin/sh: 1: perf: not found"
+    },
+    "status": "unavailable"
+  }
+}
