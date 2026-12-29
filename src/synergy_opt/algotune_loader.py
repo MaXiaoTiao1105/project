@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import json
 import math
 import sys
+import types
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -80,6 +82,7 @@ class AlgoTuneLoader:
             )
 
     def _activate_root(self) -> None:
+        self._install_orjson_fallback()
         root_string = str(self.root)
         if root_string not in sys.path:
             sys.path.insert(0, root_string)
@@ -91,6 +94,48 @@ class AlgoTuneLoader:
             for name in list(sys.modules):
                 if name == "AlgoTuneTasks" or name.startswith("AlgoTuneTasks."):
                     del sys.modules[name]
+
+    @staticmethod
+    def _install_orjson_fallback() -> None:
+        """Provide the small orjson surface needed while importing AlgoTune.
+
+        AlgoTune imports ``orjson`` in its base module even when a caller only
+        needs task generation and validation.  Dataset I/O is outside this
+        loader, so the standard library is sufficient for that import path.
+        """
+
+        if "orjson" in sys.modules:
+            return
+        try:
+            if importlib.util.find_spec("orjson") is not None:
+                return
+        except (ImportError, ValueError):
+            return
+
+        def dumps(value: Any, *args: Any, **kwargs: Any) -> bytes:
+            kwargs.pop("option", None)
+            kwargs.setdefault("default", lambda item: item.tolist())
+            return json.dumps(value, *args, **kwargs).encode("utf-8")
+
+        def loads(value: bytes | str, *args: Any, **kwargs: Any) -> Any:
+            if isinstance(value, bytes):
+                value = value.decode("utf-8")
+            return json.loads(value, *args, **kwargs)
+
+        fallback = types.ModuleType("orjson")
+        fallback.dumps = dumps  # type: ignore[attr-defined]
+        fallback.loads = loads  # type: ignore[attr-defined]
+        for name in (
+            "OPT_APPEND_NEWLINE",
+            "OPT_INDENT_2",
+            "OPT_NAIVE_UTC",
+            "OPT_NON_STR_KEYS",
+            "OPT_SERIALIZE_NUMPY",
+            "OPT_SORT_KEYS",
+            "OPT_UTC_Z",
+        ):
+            setattr(fallback, name, 0)
+        sys.modules["orjson"] = fallback
 
     def load_task(self, task_name: str, **kwargs: Any) -> Any:
         """Instantiate ``task_name`` using AlgoTune's own task factory."""
@@ -104,12 +149,12 @@ class AlgoTuneLoader:
         try:
             factory = importlib.import_module("AlgoTuneTasks.factory")
             return factory.TaskFactory(task_name, **kwargs)
-        except (ImportError, ModuleNotFoundError) as exc:
+        except (ImportError, ModuleNotFoundError, ValueError) as factory_error:
             module_path = self.tasks_root / task_name / f"{task_name}.py"
             if not module_path.is_file():
                 raise AlgoTuneLoaderError(
                     f"Could not import AlgoTune task '{task_name}' from {self.root}"
-                ) from exc
+                ) from factory_error
             try:
                 importlib.import_module(f"AlgoTuneTasks.{task_name}.{task_name}")
                 from AlgoTuneTasks.base import TASK_REGISTRY
@@ -122,7 +167,7 @@ class AlgoTuneLoader:
                 return task_class(**kwargs)
             except Exception as fallback_exc:
                 raise AlgoTuneLoaderError(
-                    f"Could not load AlgoTune task '{task_name}'"
+                    f"Could not load AlgoTune task '{task_name}': {fallback_exc}"
                 ) from fallback_exc
 
     def generate_problem(self, task: str | Any, n: int, seed: int) -> Any:

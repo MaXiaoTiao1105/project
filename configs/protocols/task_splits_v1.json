@@ -1,41 +1,470 @@
 {
   "stage_a_debug": [
-    "cumulative_simpson_multid",
-    "discrete_log",
-    "eigenvectors_complex"
+    {
+      "task": "aes_gcm_encryption",
+      "category": "fixed_initialization",
+      "n_scales": {
+        "n_3": 1966,
+        "n_10": 6554,
+        "n_30": 19661,
+        "n_full": 65536
+      },
+      "n_full_seconds": 0.6973781883716583,
+      "peak_rss_kb": 333240,
+      "memory_delta_kb": 254480,
+      "scales_valid": true
+    },
+    {
+      "task": "affine_transform_2d",
+      "category": "general",
+      "n_scales": {
+        "n_3": 61,
+        "n_10": 205,
+        "n_30": 614,
+        "n_full": 2048
+      },
+      "n_full_seconds": 1.1582106463611126,
+      "peak_rss_kb": 236756,
+      "memory_delta_kb": 168812,
+      "scales_valid": true
+    },
+    {
+      "task": "articulation_points",
+      "category": "general",
+      "n_scales": {
+        "n_3": 31,
+        "n_10": 102,
+        "n_30": 307,
+        "n_full": 1024
+      },
+      "n_full_seconds": 0.845182728022337,
+      "peak_rss_kb": 113916,
+      "memory_delta_kb": 39292,
+      "scales_valid": true
+    }
   ],
   "stage_b_stress": [
-    "kmeans",
-    "matrix_sqrt",
-    "randomized_svd",
-    "aes_gcm_encryption",
-    "chacha_encryption",
-    "sha256_hashing",
-    "ode_hodgkinhuxley",
-    "ode_lotkavolterra",
-    "cholesky_factorization",
-    "kernel_density_estimation",
-    "minimum_spanning_tree",
-    "aircraft_wing_design"
+    {
+      "task": "eigenvalues_complex",
+      "category": "workset_memory",
+      "n_scales": {
+        "n_3": 15,
+        "n_10": 51,
+        "n_30": 154,
+        "n_full": 512
+      },
+      "n_full_seconds": 0.6780669540166855,
+      "peak_rss_kb": 81736,
+      "memory_delta_kb": 17020,
+      "scales_valid": true
+    },
+    {
+      "task": "eigenvalues_real",
+      "category": "workset_memory",
+      "n_scales": {
+        "n_3": 31,
+        "n_10": 102,
+        "n_30": 307,
+        "n_full": 1024
+      },
+      "n_full_seconds": 0.6191731952130795,
+      "peak_rss_kb": 108768,
+      "memory_delta_kb": 44528,
+      "scales_valid": true
+    },
+    {
+      "task": "eigenvectors_complex",
+      "category": "workset_memory",
+      "n_scales": {
+        "n_3": 15,
+        "n_10": 51,
+        "n_30": 154,
+        "n_full": 512
+      },
+      "n_full_seconds": 0.7152241244912148,
+      "peak_rss_kb": 90900,
+      "memory_delta_kb": 26228,
+      "scales_valid": true
+    },
+    {
+      "task": "base64_encoding",
+      "category": "fixed_initialization",
+      "n_scales": {
+        "n_3": 1966,
+        "n_10": 6554,
+        "n_30": 19661,
+        "n_full": 65536
+      },
+      "n_full_seconds": 0.8611349277198315,
+      "peak_rss_kb": 544792,
+      "memory_delta_kb": 466200,
+      "scales_valid": true
+    },
+    {
+      "task": "chacha_encryption",
+      "category": "fixed_initialization",
+      "n_scales": {
+        "n_3": 3932,
+        "n_10": 13107,
+        "n_30": 39322,
+        "n_full": 131072
+      },
+      "n_full_seconds": 1.0367464311420918,
+      "peak_rss_kb": 595196,
+      "memory_delta_kb": 508744,
+      "scales_valid": true
+    },
+    {
+      "task": "gzip_compression",
+      "category": "fixed_initialization",
+      "n_scales": {
+        "n_3": 8,
+        "n_10": 26,
+        "n_30": 77,
+        "n_full": 256
+      },
+      "n_full_seconds": 0.6014841161668301,
+      "peak_rss_kb": 98196,
+      "memory_delta_kb": 32436,
+      "scales_valid": true
+    },
+    {
+      "task": "cholesky_factorization",
+      "category": "input_sensitive",
+      "n_scales": {
+        "n_3": 61,
+        "n_10": 205,
+        "n_30": 614,
+        "n_full": 2048
+      },
+      "n_full_seconds": 0.7583139352500439,
+      "peak_rss_kb": 272420,
+      "memory_delta_kb": 208680,
+      "scales_valid": true
+    },
+    {
+      "task": "linear_system_solver",
+      "category": "input_sensitive",
+      "n_scales": {
+        "n_3": 61,
+        "n_10": 205,
+        "n_30": 614,
+        "n_full": 2048
+      },
+      "n_full_seconds": 1.7223126254975796,
+      "peak_rss_kb": 334456,
+      "memory_delta_kb": 269888,
+      "scales_valid": true
+    },
+    {
+      "task": "lu_factorization",
+      "category": "input_sensitive",
+      "n_scales": {
+        "n_3": 61,
+        "n_10": 205,
+        "n_30": 614,
+        "n_full": 2048
+      },
+      "n_full_seconds": 2.018711566925049,
+      "peak_rss_kb": 836756,
+      "memory_delta_kb": 771776,
+      "scales_valid": true
+    },
+    {
+      "task": "communicability",
+      "category": "block_parallel",
+      "n_scales": {
+        "n_3": 3,
+        "n_10": 10,
+        "n_30": 29,
+        "n_full": 96
+      },
+      "n_full_seconds": 1.2275301590561867,
+      "peak_rss_kb": 78312,
+      "memory_delta_kb": 3600,
+      "scales_valid": true
+    },
+    {
+      "task": "dijkstra_from_indices",
+      "category": "block_parallel",
+      "n_scales": {
+        "n_3": 61,
+        "n_10": 205,
+        "n_30": 614,
+        "n_full": 2048
+      },
+      "n_full_seconds": 0.733764324337244,
+      "peak_rss_kb": 103784,
+      "memory_delta_kb": 39116,
+      "scales_valid": true
+    },
+    {
+      "task": "graph_global_efficiency",
+      "category": "block_parallel",
+      "n_scales": {
+        "n_3": 31,
+        "n_10": 102,
+        "n_30": 307,
+        "n_full": 1024
+      },
+      "n_full_seconds": 1.3733421303331852,
+      "peak_rss_kb": 75492,
+      "memory_delta_kb": 976,
+      "scales_valid": true
+    }
   ],
   "stage_c_general": [
-    "lasso",
-    "pca",
-    "quantile_regression",
-    "affine_transform_2d",
-    "articulation_points",
-    "battery_scheduling",
-    "btsp",
-    "capacitated_facility_location",
-    "channel_capacity",
-    "chebyshev_center",
-    "clustering_outliers",
-    "communicability",
-    "convex_hull",
-    "count_connected_components",
-    "cumulative_simpson_1d",
-    "cvar_projection",
-    "cyclic_independent_set",
-    "delaunay"
+    {
+      "task": "convex_hull",
+      "category": "general",
+      "n_scales": {
+        "n_3": 983,
+        "n_10": 3277,
+        "n_30": 9830,
+        "n_full": 32768
+      },
+      "n_full_seconds": 0.8420941792428493,
+      "peak_rss_kb": 74364,
+      "memory_delta_kb": 2656,
+      "scales_valid": true
+    },
+    {
+      "task": "correlate_1d",
+      "category": "general",
+      "n_scales": {
+        "n_3": 31,
+        "n_10": 102,
+        "n_30": 307,
+        "n_full": 1024
+      },
+      "n_full_seconds": 0.7088026888668537,
+      "peak_rss_kb": 186864,
+      "memory_delta_kb": 85744,
+      "scales_valid": true
+    },
+    {
+      "task": "count_connected_components",
+      "category": "general",
+      "n_scales": {
+        "n_3": 31,
+        "n_10": 102,
+        "n_30": 307,
+        "n_full": 1024
+      },
+      "n_full_seconds": 0.745667289942503,
+      "peak_rss_kb": 152160,
+      "memory_delta_kb": 77848,
+      "scales_valid": true
+    },
+    {
+      "task": "delaunay",
+      "category": "general",
+      "n_scales": {
+        "n_3": 492,
+        "n_10": 1638,
+        "n_30": 4915,
+        "n_full": 16384
+      },
+      "n_full_seconds": 0.6128077320754528,
+      "peak_rss_kb": 100260,
+      "memory_delta_kb": 27660,
+      "scales_valid": true
+    },
+    {
+      "task": "edge_expansion",
+      "category": "general",
+      "n_scales": {
+        "n_3": 123,
+        "n_10": 410,
+        "n_30": 1229,
+        "n_full": 4096
+      },
+      "n_full_seconds": 1.477075070142746,
+      "peak_rss_kb": 89568,
+      "memory_delta_kb": 14480,
+      "scales_valid": true
+    },
+    {
+      "task": "eigenvectors_real",
+      "category": "workset_memory",
+      "n_scales": {
+        "n_3": 31,
+        "n_10": 102,
+        "n_30": 307,
+        "n_full": 1024
+      },
+      "n_full_seconds": 1.1213677786290646,
+      "peak_rss_kb": 159428,
+      "memory_delta_kb": 95032,
+      "scales_valid": true
+    },
+    {
+      "task": "elementwise_integration",
+      "category": "general",
+      "n_scales": {
+        "n_3": 31,
+        "n_10": 102,
+        "n_30": 307,
+        "n_full": 1024
+      },
+      "n_full_seconds": 0.9176914356648922,
+      "peak_rss_kb": 86652,
+      "memory_delta_kb": 4212,
+      "scales_valid": true
+    },
+    {
+      "task": "firls",
+      "category": "general",
+      "n_scales": {
+        "n_3": 31,
+        "n_10": 102,
+        "n_30": 307,
+        "n_full": 1024
+      },
+      "n_full_seconds": 0.7084162384271622,
+      "peak_rss_kb": 143788,
+      "memory_delta_kb": 42408,
+      "scales_valid": true
+    },
+    {
+      "task": "generalized_eigenvalues_complex",
+      "category": "workset_memory",
+      "n_scales": {
+        "n_3": 6,
+        "n_10": 19,
+        "n_30": 58,
+        "n_full": 192
+      },
+      "n_full_seconds": 1.2590468414127827,
+      "peak_rss_kb": 70364,
+      "memory_delta_kb": 5984,
+      "scales_valid": true
+    },
+    {
+      "task": "generalized_eigenvalues_real",
+      "category": "workset_memory",
+      "n_scales": {
+        "n_3": 31,
+        "n_10": 102,
+        "n_30": 307,
+        "n_full": 1024
+      },
+      "n_full_seconds": 1.3161027319729328,
+      "peak_rss_kb": 151956,
+      "memory_delta_kb": 87724,
+      "scales_valid": true
+    },
+    {
+      "task": "generalized_eigenvectors_complex",
+      "category": "workset_memory",
+      "n_scales": {
+        "n_3": 12,
+        "n_10": 38,
+        "n_30": 115,
+        "n_full": 384
+      },
+      "n_full_seconds": 0.8635029457509518,
+      "peak_rss_kb": 86184,
+      "memory_delta_kb": 21592,
+      "scales_valid": true
+    },
+    {
+      "task": "generalized_eigenvectors_real",
+      "category": "workset_memory",
+      "n_scales": {
+        "n_3": 23,
+        "n_10": 77,
+        "n_30": 230,
+        "n_full": 768
+      },
+      "n_full_seconds": 1.101107683032751,
+      "peak_rss_kb": 119648,
+      "memory_delta_kb": 55180,
+      "scales_valid": true
+    },
+    {
+      "task": "graph_isomorphism",
+      "category": "block_parallel",
+      "n_scales": {
+        "n_3": 8,
+        "n_10": 26,
+        "n_30": 77,
+        "n_full": 256
+      },
+      "n_full_seconds": 0.9720111861824989,
+      "peak_rss_kb": 81908,
+      "memory_delta_kb": 7416,
+      "scales_valid": true
+    },
+    {
+      "task": "graph_laplacian",
+      "category": "block_parallel",
+      "n_scales": {
+        "n_3": 1966,
+        "n_10": 6554,
+        "n_30": 19661,
+        "n_full": 65536
+      },
+      "n_full_seconds": 0.6973513849079609,
+      "peak_rss_kb": 360112,
+      "memory_delta_kb": 286132,
+      "scales_valid": true
+    },
+    {
+      "task": "kernel_density_estimation",
+      "category": "general",
+      "n_scales": {
+        "n_3": 2,
+        "n_10": 3,
+        "n_30": 10,
+        "n_full": 32
+      },
+      "n_full_seconds": 0.6758144274353981,
+      "peak_rss_kb": 181048,
+      "memory_delta_kb": 1192,
+      "scales_valid": true
+    },
+    {
+      "task": "kmeans",
+      "category": "workset_memory",
+      "n_scales": {
+        "n_3": 2,
+        "n_10": 3,
+        "n_30": 10,
+        "n_full": 32
+      },
+      "n_full_seconds": 0.7128174006938934,
+      "peak_rss_kb": 185624,
+      "memory_delta_kb": 1096,
+      "scales_valid": true
+    },
+    {
+      "task": "lasso",
+      "category": "general",
+      "n_scales": {
+        "n_3": 2,
+        "n_10": 3,
+        "n_30": 10,
+        "n_full": 32
+      },
+      "n_full_seconds": 0.6404440701007843,
+      "peak_rss_kb": 180184,
+      "memory_delta_kb": 2456,
+      "scales_valid": true
+    },
+    {
+      "task": "least_squares",
+      "category": "block_parallel",
+      "n_scales": {
+        "n_3": 3932,
+        "n_10": 13107,
+        "n_30": 39322,
+        "n_full": 131072
+      },
+      "n_full_seconds": 3.223570518195629,
+      "peak_rss_kb": 114636,
+      "memory_delta_kb": 33560,
+      "scales_valid": true
+    }
   ]
 }
