@@ -36,6 +36,12 @@ def _get(item: Any, key: str, default: Any = None) -> Any:
     return getattr(item, key, default)
 
 
+def _is_valid_result(result: Any) -> bool:
+    """Return whether a measured run is usable for ranking or oracle scoring."""
+
+    return result is not None and _get(result, "valid", True) is not False
+
+
 def _patches(combo: Any) -> list[CandidatePatch]:
     value = _get(combo, "patches", None)
     return list(value or ())
@@ -46,6 +52,8 @@ def _profile(patch: CandidatePatch) -> Any:
 
 
 def _score_value(result: Any, default: float = 0.0) -> float:
+    if not _is_valid_result(result):
+        return -1e6
     value = _get(result, "speedup_score", None)
     if value is None:
         value = _get(result, "g", default)
@@ -130,12 +138,18 @@ def has_coupling_or_pending_risk(combo_patches: Iterable[CandidatePatch], baseli
 
 def _linear_extrapolation(combo: Any, scales: list[str], tracker: ProbeTracker | None = None) -> float:
     points = []
+    saw_invalid = False
     for scale in scales:
         result = tracker.query(combo, scale) if tracker is not None else _probe(combo, scale)
+        if not _is_valid_result(result):
+            saw_invalid = True
+            continue
         n = _get(result, "n", None) or _get(combo, "scale_values", {}).get(scale)
         if result is not None and n and _get(result, "speedup_score", None) is not None:
             points.append((math.log(float(n)), _score_value(result)))
     if not points:
+        if saw_invalid:
+            return -1e6
         return _single_sum(combo)
     if len(points) == 1:
         return points[0][1]
@@ -150,7 +164,7 @@ def _linear_extrapolation(combo: Any, scales: list[str], tracker: ProbeTracker |
 def _slope(combo: Any, first: str = "n_3", second: str = "n_10", tracker: ProbeTracker | None = None) -> float:
     a = tracker.query(combo, first) if tracker is not None else _probe(combo, first)
     b = tracker.query(combo, second) if tracker is not None else _probe(combo, second)
-    if a is None or b is None:
+    if not _is_valid_result(a) or not _is_valid_result(b):
         return 0.0
     na = _get(a, "n", _get(combo, "scale_values", {}).get(first, 3))
     nb = _get(b, "n", _get(combo, "scale_values", {}).get(second, 10))
@@ -160,16 +174,21 @@ def _slope(combo: Any, first: str = "n_3", second: str = "n_10", tracker: ProbeT
 
 
 def _oracle_score(combo: Any) -> float:
-    return _score_value(_full(combo), _get(combo, "oracle_speedup", _single_sum(combo)))
+    full = _full(combo)
+    if not _is_valid_result(full):
+        return -1e6
+    return _score_value(full, _get(combo, "oracle_speedup", _single_sum(combo)))
 
 
 def _finalize(combos: list[Any], selected: list[Any], queried: list[str], probe_cost: float = 0.0, oracle_all_combos_full_wall_seconds: float | None = None, min_effect: float = math.log(1.05)) -> FilterResult:
     full_runs = [_full(combo) for combo in selected]
     full_cost = sum(_wall(result) for result in full_runs)
     total_cost = probe_cost + full_cost
-    oracle_best_g = max((_oracle_score(combo) for combo in combos), default=0.0)
-    selected_best_g = max((_oracle_score(combo) for combo in selected), default=0.0) if selected else 0.0
-    champion = max(combos, key=_oracle_score, default=None)
+    valid_combos = [combo for combo in combos if _is_valid_result(_full(combo))]
+    valid_selected = [combo for combo in selected if _is_valid_result(_full(combo))]
+    oracle_best_g = max((_oracle_score(combo) for combo in valid_combos), default=0.0)
+    selected_best_g = max((_oracle_score(combo) for combo in valid_selected), default=0.0)
+    champion = max(valid_combos, key=_oracle_score, default=None)
     selected_ids = [_combo_id(combo) for combo in selected]
     champion_recall = 1.0 if champion is not None and _combo_id(champion) in selected_ids else 0.0
     oracle_linear = math.exp(max(0.0, oracle_best_g))
@@ -177,6 +196,8 @@ def _finalize(combos: list[Any], selected: list[Any], queried: list[str], probe_
     regret = max(0.0, (oracle_linear - selected_linear) / oracle_linear) if oracle_linear else 0.0
     high_gain = []
     for combo in combos:
+        if not _is_valid_result(_full(combo)):
+            continue
         single_scores = [_score_value(_get(patch, "evaluation_results", {}).get("n_full") if isinstance(_get(patch, "evaluation_results", {}), Mapping) else None, _get(patch, "metadata", {}).get("speedup_score", 0.0)) for patch in _patches(combo)]
         oracle_g = _oracle_score(combo)
         if oracle_g > max([0.0] + single_scores) + min_effect and oracle_g - _single_sum(combo) >= min_effect:

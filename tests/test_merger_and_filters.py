@@ -165,6 +165,36 @@ class Solver:
         self.assertEqual(result.top_k_ids, ["good"])
         self.assertAlmostEqual(result.filter_eval_seconds, 2 * (0.2 + 0.3 + 0.4) + 2.0)
 
+    def test_invalid_full_scale_combo_cannot_win_champion_or_score_zero(self) -> None:
+        crashing_patch = CandidatePatch(
+            "crashing",
+            "core_compute",
+            "blind",
+            "",
+            evaluation_results={"n_full": {"valid": False, "speedup_score": None, "eval_wall_seconds": 2.0}},
+            metadata={"speedup_score": 1.3},
+        )
+        effective_patch = CandidatePatch(
+            "effective",
+            "cache_reuse",
+            "blind",
+            "",
+            evaluation_results={"n_full": evaluation(0.20, wall=2.0)},
+            metadata={"speedup_score": 0.20},
+        )
+        crashing = self._combo("crashing", [crashing_patch], 1.3, 1.3, 1.3, None)
+        crashing["probe_results"]["n_3"] = {"valid": False, "speedup_score": None, "eval_wall_seconds": 0.2, "n": 3}
+        crashing["probe_results"]["n_10"] = {"valid": False, "speedup_score": None, "eval_wall_seconds": 0.3, "n": 10}
+        crashing["probe_results"]["n_30"] = {"valid": False, "speedup_score": None, "eval_wall_seconds": 0.4, "n": 30}
+        crashing["full_result"] = {"valid": False, "speedup_score": None, "eval_wall_seconds": 2.0}
+        effective = self._combo("effective", [effective_patch], 0.2, 0.1, 0.0, 0.20)
+        result = Filter_3_Single10([crashing, effective], K=1)
+        self.assertEqual(result.champion_id, "effective")
+        self.assertEqual(result.top_k_ids, ["effective"])
+        self.assertEqual(result.normalized_speedup_regret, 0.0)
+        self.assertEqual(result.metadata["full_retest_count"], 1)
+        self.assertEqual(result.champion_recall, 1.0)
+
     def test_fdr_interaction_labels(self) -> None:
         rows = [
             {"combo_id": "real", "combo_g": 0.3, "single_g": [0.05, 0.05], "combo_se": 0.01},
