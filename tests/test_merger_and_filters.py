@@ -65,6 +65,51 @@ class Solver:
         self.assertTrue(resolved.merged)
         self.assertEqual(resolved.merge_method, "llm_fusion")
 
+    def test_complete_sources_ignore_unchanged_definitions_and_chain_three_patches(self) -> None:
+        base = """
+def helper(value):
+    return value
+class Solver:
+    def solve(self, problem):
+        return problem['x']
+"""
+        patch_a = """
+def helper(value):
+    return value
+class Solver:
+    def __init__(self):
+        self._aux = 2
+    def _build_aux(self):
+        return self._aux
+    def solve(self, problem):
+        return problem['x']
+"""
+        patch_b = """
+def helper(value):
+    return value
+class Solver:
+    def solve(self, problem):
+        return problem['x'] + 2
+"""
+        patch_c = """
+def helper(value):
+    return value
+class Solver:
+    def extra(self):
+        return 4
+    def solve(self, problem):
+        return problem['x']
+"""
+        result = merge_patches(base, [CandidatePatch("a", "data_init", "blind", patch_a), CandidatePatch("b", "core_compute", "blind", patch_b)])
+        self.assertTrue(result.merged)
+        self.assertEqual(result.merge_method, "ast_disjoint")
+        namespace = {}
+        exec(result.source_code, namespace)
+        self.assertEqual(namespace["Solver"]().solve({"x": 3}), 5)
+        chained = merge_patches(base, [CandidatePatch("a", "data_init", "blind", patch_a), CandidatePatch("b", "core_compute", "blind", patch_b), CandidatePatch("c", "cache_reuse", "blind", patch_c)])
+        self.assertTrue(chained.merged)
+        self.assertIn("def extra", chained.source_code)
+
     def test_pending_upstream_patch_detection(self) -> None:
         baseline_profile = {"functions": [{"function": "solve", "ncalls": 10, "tottime": 1.0}]}
         patch_profile = {"functions": [{"function": "solve", "ncalls": 10, "tottime": 1.0}, {"function": "_build", "ncalls": 1, "tottime": 0.4}], "written_attrs": {"_aux"}}
@@ -109,6 +154,16 @@ class Solver:
         combos = [self._combo("risky", [risky], 0.8, 0.7, -0.8, 0.3), self._combo("safe1", [safe1], 0.5, 0.4, 0.5, 0.9), self._combo("safe2", [safe2], 0.3, 0.2, 0.1, 0.2)]
         result = Filter_6_Ours_Conservative(combos, K=2, baseline_rss_kb=1000)
         self.assertIn("safe1", result.top_k_ids)
+
+    def test_filter6_probe_cost_and_bounded_memory_protection(self) -> None:
+        slow_patch = CandidatePatch("slow", "core_compute", "blind", "", evaluation_results={"n_full": evaluation(-1.0)}, metadata={"speedup_score": -1.0, "rss_delta_kb": 10_000_000})
+        good_patch = CandidatePatch("good", "cache_reuse", "blind", "", evaluation_results={"n_full": evaluation(0.4)}, metadata={"speedup_score": 0.4})
+        slow = self._combo("slow", [slow_patch], -1.2, -1.2, -1.2, -1.0)
+        slow["probe_results"]["n_30"]["peak_rss_kb"] = 10_000_000
+        good = self._combo("good", [good_patch], 0.2, 0.3, 0.4, 0.4)
+        result = Filter_6_Ours_Conservative([slow, good], K=1, baseline_rss_kb=1000)
+        self.assertEqual(result.top_k_ids, ["good"])
+        self.assertAlmostEqual(result.filter_eval_seconds, 2 * (0.2 + 0.3 + 0.4) + 2.0)
 
     def test_fdr_interaction_labels(self) -> None:
         rows = [

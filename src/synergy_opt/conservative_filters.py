@@ -64,6 +64,25 @@ def _probe(combo: Any, scale: str) -> Any:
     return probes.get(scale)
 
 
+class ProbeTracker:
+    """Read probe results and charge each combo/scale exactly once."""
+
+    def __init__(self) -> None:
+        self._seen: set[tuple[str, str]] = set()
+        self.probe_cost = 0.0
+        self.queried_scales: list[str] = []
+
+    def query(self, combo: Any, scale: str) -> Any:
+        key = (_combo_id(combo), scale)
+        result = _probe(combo, scale)
+        if key not in self._seen:
+            self._seen.add(key)
+            self.probe_cost += _wall(result)
+            if scale not in self.queried_scales:
+                self.queried_scales.append(scale)
+        return result
+
+
 def _full(combo: Any) -> Any:
     return _get(combo, "full_result", None) or _probe(combo, "n_full") or _probe(combo, "full")
 
@@ -109,10 +128,10 @@ def has_coupling_or_pending_risk(combo_patches: Iterable[CandidatePatch], baseli
     return parallel >= 2 or memory_delta >= max(65536.0, 0.5 * float(baseline_rss_kb))
 
 
-def _linear_extrapolation(combo: Any, scales: list[str]) -> float:
+def _linear_extrapolation(combo: Any, scales: list[str], tracker: ProbeTracker | None = None) -> float:
     points = []
     for scale in scales:
-        result = _probe(combo, scale)
+        result = tracker.query(combo, scale) if tracker is not None else _probe(combo, scale)
         n = _get(result, "n", None) or _get(combo, "scale_values", {}).get(scale)
         if result is not None and n and _get(result, "speedup_score", None) is not None:
             points.append((math.log(float(n)), _score_value(result)))
@@ -128,8 +147,9 @@ def _linear_extrapolation(combo: Any, scales: list[str]) -> float:
     return y_mean + slope * (math.log(float(n_full)) - x_mean)
 
 
-def _slope(combo: Any, first: str = "n_3", second: str = "n_10") -> float:
-    a, b = _probe(combo, first), _probe(combo, second)
+def _slope(combo: Any, first: str = "n_3", second: str = "n_10", tracker: ProbeTracker | None = None) -> float:
+    a = tracker.query(combo, first) if tracker is not None else _probe(combo, first)
+    b = tracker.query(combo, second) if tracker is not None else _probe(combo, second)
     if a is None or b is None:
         return 0.0
     na = _get(a, "n", _get(combo, "scale_values", {}).get(first, 3))
@@ -143,17 +163,24 @@ def _oracle_score(combo: Any) -> float:
     return _score_value(_full(combo), _get(combo, "oracle_speedup", _single_sum(combo)))
 
 
-def _finalize(combos: list[Any], selected: list[Any], queried: list[str], probe_cost: float = 0.0, oracle_all_combos_full_wall_seconds: float | None = None) -> FilterResult:
+def _finalize(combos: list[Any], selected: list[Any], queried: list[str], probe_cost: float = 0.0, oracle_all_combos_full_wall_seconds: float | None = None, min_effect: float = math.log(1.05)) -> FilterResult:
     full_runs = [_full(combo) for combo in selected]
     full_cost = sum(_wall(result) for result in full_runs)
     total_cost = probe_cost + full_cost
-    oracle = max((_oracle_score(combo) for combo in combos), default=0.0)
-    selected_best = max((_oracle_score(combo) for combo in selected), default=0.0)
+    oracle_best_g = max((_oracle_score(combo) for combo in combos), default=0.0)
+    selected_best_g = max((_oracle_score(combo) for combo in selected), default=0.0) if selected else 0.0
     champion = max(combos, key=_oracle_score, default=None)
     selected_ids = [_combo_id(combo) for combo in selected]
     champion_recall = 1.0 if champion is not None and _combo_id(champion) in selected_ids else 0.0
-    regret = (oracle - selected_best) / oracle if oracle > 0 else 0.0
-    high_gain = [combo for combo in combos if _oracle_score(combo) > max(0.0, _single_sum(combo))]
+    oracle_linear = math.exp(max(0.0, oracle_best_g))
+    selected_linear = math.exp(max(0.0, selected_best_g))
+    regret = max(0.0, (oracle_linear - selected_linear) / oracle_linear) if oracle_linear else 0.0
+    high_gain = []
+    for combo in combos:
+        single_scores = [_score_value(_get(patch, "evaluation_results", {}).get("n_full") if isinstance(_get(patch, "evaluation_results", {}), Mapping) else None, _get(patch, "metadata", {}).get("speedup_score", 0.0)) for patch in _patches(combo)]
+        oracle_g = _oracle_score(combo)
+        if oracle_g > max([0.0] + single_scores) + min_effect and oracle_g - _single_sum(combo) >= min_effect:
+            high_gain.append(combo)
     rejected = sum(_combo_id(combo) not in selected_ids for combo in high_gain)
     false_rejection = rejected / len(high_gain) if high_gain else 0.0
     denominator = oracle_all_combos_full_wall_seconds if oracle_all_combos_full_wall_seconds is not None else sum(_wall(_full(combo)) for combo in combos)
@@ -162,79 +189,79 @@ def _finalize(combos: list[Any], selected: list[Any], queried: list[str], probe_
 
 def Filter_1_NoInteraction(combos: Iterable[Any], K: int = 1, **kwargs: Any) -> FilterResult:
     values = sorted(list(combos), key=_single_sum, reverse=True)
-    return _finalize(values, values[:K], [], 0.0, kwargs.get("oracle_all_combos_full_wall_seconds"))
+    return _finalize(values, values[:K], [], 0.0, kwargs.get("oracle_all_combos_full_wall_seconds"), kwargs.get("min_effect", math.log(1.05)))
 
 
 def Filter_2_Random(combos: Iterable[Any], K: int = 1, random_seed: int = 0, **kwargs: Any) -> FilterResult:
     values = list(combos)
     random.Random(random_seed).shuffle(values)
-    return _finalize(values, values[:K], [], 0.0, kwargs.get("oracle_all_combos_full_wall_seconds"))
+    return _finalize(values, values[:K], [], 0.0, kwargs.get("oracle_all_combos_full_wall_seconds"), kwargs.get("min_effect", math.log(1.05)))
 
 
 def Filter_3_Single10(combos: Iterable[Any], K: int = 1, **kwargs: Any) -> FilterResult:
     values = list(combos)
-    queried = ["n_10"]
-    probe_cost = sum(_wall(_probe(combo, "n_10")) for combo in values)
-    ranked = sorted(values, key=lambda combo: _score_value(_probe(combo, "n_10")), reverse=True)
-    return _finalize(values, ranked[:K], queried, probe_cost, kwargs.get("oracle_all_combos_full_wall_seconds"))
+    tracker = ProbeTracker()
+    ranked = sorted(values, key=lambda combo: _score_value(tracker.query(combo, "n_10")), reverse=True)
+    return _finalize(values, ranked[:K], tracker.queried_scales, tracker.probe_cost, kwargs.get("oracle_all_combos_full_wall_seconds"), kwargs.get("min_effect", math.log(1.05)))
 
 
 def Filter_4_ASTSkip_2Scale(combos: Iterable[Any], K: int = 1, baseline_rss_kb: float = 0.0, **kwargs: Any) -> FilterResult:
     values = list(combos)
-    queried = []
-    probe_cost = 0.0
+    tracker = ProbeTracker()
     estimates = {}
     for combo in values:
         if has_coupling_or_pending_risk(_patches(combo), baseline_rss_kb):
-            queried.extend(scale for scale in ("n_3", "n_10") if scale not in queried)
-            probe_cost += sum(_wall(_probe(combo, scale)) for scale in ("n_3", "n_10"))
-            estimates[_combo_id(combo)] = _linear_extrapolation(combo, ["n_3", "n_10"])
+            estimates[_combo_id(combo)] = _linear_extrapolation(combo, ["n_3", "n_10"], tracker)
         else:
             estimates[_combo_id(combo)] = _single_sum(combo)
     ranked = sorted(values, key=lambda combo: estimates[_combo_id(combo)], reverse=True)
-    return _finalize(values, ranked[:K], queried, probe_cost, kwargs.get("oracle_all_combos_full_wall_seconds"))
+    return _finalize(values, ranked[:K], tracker.queried_scales, tracker.probe_cost, kwargs.get("oracle_all_combos_full_wall_seconds"), kwargs.get("min_effect", math.log(1.05)))
 
 
 def Filter_5_ThreeScaleMean(combos: Iterable[Any], K: int = 1, **kwargs: Any) -> FilterResult:
     values = list(combos)
     minimum = max(K, math.ceil(len(values) / 2))
-    first = sorted(values, key=lambda combo: (_score_value(_probe(combo, "n_10")), -_slope(combo)), reverse=True)
+    tracker = ProbeTracker()
+    first = sorted(values, key=lambda combo: (_score_value(tracker.query(combo, "n_10")), _slope(combo, tracker=tracker)), reverse=True)
     survivors = first[:minimum]
-    queried = ["n_3", "n_10"]
-    probe_cost = sum(_wall(_probe(combo, scale)) for combo in values for scale in queried)
-    queried.append("n_30")
-    probe_cost += sum(_wall(_probe(combo, "n_30")) for combo in survivors)
-    ranked = sorted(survivors, key=lambda combo: _linear_extrapolation(combo, ["n_3", "n_10", "n_30"]), reverse=True)
-    return _finalize(values, ranked[:K], queried, probe_cost, kwargs.get("oracle_all_combos_full_wall_seconds"))
+    for combo in values:
+        tracker.query(combo, "n_3")
+    ranked = sorted(survivors, key=lambda combo: _linear_extrapolation(combo, ["n_3", "n_10", "n_30"], tracker), reverse=True)
+    return _finalize(values, ranked[:K], tracker.queried_scales, tracker.probe_cost, kwargs.get("oracle_all_combos_full_wall_seconds"), kwargs.get("min_effect", math.log(1.05)))
 
 
 def Filter_6_Ours_Conservative(combos: Iterable[Any], K: int = 1, baseline_rss_kb: float = 0.0, **kwargs: Any) -> FilterResult:
     values = list(combos)
-    minimum = max(K, math.ceil(len(values) / 2))
-    risky = { _combo_id(combo) for combo in values if has_coupling_or_pending_risk(_patches(combo), baseline_rss_kb) }
-    queried = ["n_3", "n_10"]
-    probe_cost = sum(_wall(_probe(combo, scale)) for combo in values if _combo_id(combo) in risky for scale in queried)
-    protected = [combo for combo in values if _combo_id(combo) in risky or _slope(combo) >= 0]
-    protected = sorted(protected, key=lambda combo: _score_value(_probe(combo, "n_10")), reverse=True)
-    survivors = protected[:minimum]
+    tracker = ProbeTracker()
+    risky = {_combo_id(combo) for combo in values if has_coupling_or_pending_risk(_patches(combo), baseline_rss_kb)}
+    minimum = max(K, math.ceil(len(values) / 2), min(len(values), len(risky) + K))
+    risky_values = [combo for combo in values if _combo_id(combo) in risky]
+    risky_values = sorted(risky_values, key=lambda combo: _score_value(tracker.query(combo, "n_10")), reverse=True)
+    safe_values = sorted((combo for combo in values if _combo_id(combo) not in risky), key=_single_sum, reverse=True)
+    survivors = (risky_values + safe_values)[:minimum]
     for combo in values:
         if combo not in survivors and len(survivors) < minimum:
             survivors.append(combo)
-    queried.append("n_30")
-    probe_cost += sum(_wall(_probe(combo, "n_30")) for combo in survivors)
     estimates = {}
     for combo in survivors:
-        estimate = _linear_extrapolation(combo, ["n_3", "n_10", "n_30"])
-        noise = sum(float(_get(_probe(combo, scale), "log_time_se", 0.0) or 0.0) for scale in ("n_3", "n_10", "n_30"))
-        rss = max(0.0, float(_get(_probe(combo, "n_30"), "peak_rss_kb", 0.0) or 0.0) - float(baseline_rss_kb)) / max(1.0, baseline_rss_kb)
-        estimates[_combo_id(combo)] = estimate + noise + rss
+        estimate = _linear_extrapolation(combo, ["n_3", "n_10", "n_30"], tracker)
+        s1 = _slope(combo, "n_3", "n_10", tracker)
+        s2 = _slope(combo, "n_10", "n_30", tracker)
+        g30 = _score_value(tracker.query(combo, "n_30"))
+        mean_se = statistics.mean(float(_get(tracker.query(combo, scale), "log_time_se", 0.0) or 0.0) for scale in ("n_3", "n_10", "n_30"))
+        u_amort = min(0.25, 0.5 * max(0.0, s1, s2))
+        rss_30 = float(_get(tracker.query(combo, "n_30"), "peak_rss_kb", 0.0) or 0.0)
+        rss_ratio = max(0.0, rss_30 - baseline_rss_kb) / max(1.0, float(baseline_rss_kb))
+        u_cliff = min(0.15, 0.25 * abs(s2 - s1) + 0.10 * min(1.0, rss_ratio)) if g30 > -0.30 else 0.0
+        u_noise = min(0.15, 1.5 * mean_se)
+        estimates[_combo_id(combo)] = estimate + u_amort + u_cliff + u_noise
     ranked = sorted(survivors, key=lambda combo: estimates[_combo_id(combo)], reverse=True)
     if K >= 2:
         low_risk = [combo for combo in values if _combo_id(combo) not in risky and all(_score_value(_get(patch, "evaluation_results", {}).get("n_full") if isinstance(_get(patch, "evaluation_results", {}), Mapping) else None) > 0 for patch in _patches(combo))]
         reserved = max(low_risk, key=_single_sum, default=None)
         if reserved is not None and _combo_id(reserved) not in {_combo_id(combo) for combo in ranked[:K - 1]}:
             ranked = ranked[:K - 1] + [reserved]
-    return _finalize(values, ranked[:K], queried, probe_cost, kwargs.get("oracle_all_combos_full_wall_seconds"))
+    return _finalize(values, ranked[:K], tracker.queried_scales, tracker.probe_cost, kwargs.get("oracle_all_combos_full_wall_seconds"), kwargs.get("min_effect", math.log(1.05)))
 
 
 def evaluate_filter_against_oracle(filter_result: FilterResult | str, combos: Iterable[Any] | None = None, *, K: int = 1, oracle_all_combos_full_wall_seconds: float | None = None, **kwargs: Any) -> FilterResult:

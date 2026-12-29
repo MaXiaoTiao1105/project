@@ -165,23 +165,37 @@ def _definitions(tree: ast.Module) -> tuple[dict[str, ast.AST], list[ast.AST]]:
     return definitions, imports
 
 
-def _touched(definitions: dict[str, ast.AST]) -> set[tuple[str, str]]:
+def _touched(base_definitions: dict[str, ast.AST], patch_definitions: dict[str, ast.AST]) -> set[tuple[str, str]]:
     touched: set[tuple[str, str]] = set()
-    for name, node in definitions.items():
+    for name, node in patch_definitions.items():
+        base_node = base_definitions.get(name)
         if isinstance(node, ast.ClassDef) and name == "Solver":
             for child in node.body:
                 if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    touched.add(("method", child.name))
+                    base_methods = {
+                        item.name: item
+                        for item in (base_node.body if isinstance(base_node, ast.ClassDef) else [])
+                        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    }
+                    if child.name not in base_methods or ast.dump(child, include_attributes=False) != ast.dump(base_methods[child.name], include_attributes=False):
+                        touched.add(("method", child.name))
                 else:
-                    touched.add(("class", name))
+                    base_items = [
+                        item for item in (base_node.body if isinstance(base_node, ast.ClassDef) else [])
+                        if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    ]
+                    if not any(ast.dump(child, include_attributes=False) == ast.dump(item, include_attributes=False) for item in base_items):
+                        touched.add(("class", name))
         else:
-            touched.add(("definition", name))
+            if base_node is None or ast.dump(node, include_attributes=False) != ast.dump(base_node, include_attributes=False):
+                touched.add(("definition", name))
     return touched
 
 
 def _merge_disjoint(base_source: str, patch_sources: list[str]) -> tuple[str | None, list[str]]:
     base_tree = ast.parse(base_source)
     definitions, imports = _definitions(base_tree)
+    base_definitions = copy.deepcopy(definitions)
     occupied: set[tuple[str, str]] = set()
     conflicts: list[str] = []
     merged_imports = list(imports)
@@ -191,7 +205,7 @@ def _merge_disjoint(base_source: str, patch_sources: list[str]) -> tuple[str | N
         for item in patch_imports:
             if ast.dump(item) not in {ast.dump(existing) for existing in merged_imports}:
                 merged_imports.append(copy.deepcopy(item))
-        touched = _touched(patch_defs)
+        touched = _touched(base_definitions, patch_defs)
         overlap = occupied & touched
         if overlap:
             conflicts.extend(f"{kind}:{name}" for kind, name in sorted(overlap))
@@ -201,9 +215,12 @@ def _merge_disjoint(base_source: str, patch_sources: list[str]) -> tuple[str | N
             if name == "Solver" and isinstance(node, ast.ClassDef) and isinstance(definitions.get(name), ast.ClassDef):
                 current = definitions[name]
                 assert isinstance(current, ast.ClassDef)
+                changed_methods = {method_name for kind, method_name in touched if kind == "method"}
                 current_methods = {child.name: child for child in current.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))}
                 for child in node.body:
                     if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        if child.name not in changed_methods:
+                            continue
                         if child.name not in current_methods:
                             current.body.append(copy.deepcopy(child))
                         else:
@@ -211,10 +228,11 @@ def _merge_disjoint(base_source: str, patch_sources: list[str]) -> tuple[str | N
                                 if isinstance(existing, (ast.FunctionDef, ast.AsyncFunctionDef)) and existing.name == child.name:
                                     current.body[index] = copy.deepcopy(child)
                                     break
-                    else:
+                    elif ("class", name) in touched:
                         current.body.append(copy.deepcopy(child))
             else:
-                definitions[name] = copy.deepcopy(node)
+                if ("definition", name) in touched:
+                    definitions[name] = copy.deepcopy(node)
     if conflicts:
         return None, sorted(set(conflicts))
     body: list[ast.AST] = merged_imports + list(definitions.values())
@@ -254,9 +272,13 @@ def merge_patches(
     if merged is not None:
         return MergeResult(True, merged, "ast_disjoint", ordered_patch_ids=ordered_ids)
     if len(ordered) >= 2:
-        three_way = _git_three_way(base_source, ordered[0].source_code, ordered[1].source_code)
-        if three_way is not None:
-            return MergeResult(True, three_way, "git_three_way", ordered_patch_ids=ordered_ids)
+        current = ordered[0].source_code
+        for patch in ordered[1:]:
+            current = _git_three_way(base_source, current, patch.source_code)
+            if current is None:
+                break
+        if current is not None:
+            return MergeResult(True, current, "git_three_way", ordered_patch_ids=ordered_ids)
     reason = ", ".join(conflicts) or "overlapping definitions"
     if llm_resolver is not None:
         resolved = llm_resolver(base_source, ordered, reason)
