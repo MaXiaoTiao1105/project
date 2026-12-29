@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import copy
 import cProfile
 import importlib.util
 import json
@@ -79,6 +80,7 @@ class EvaluationResult:
     baseline_seconds: float | None = None
     speedup_score: float | None = None
     peak_rss_kb: int | None = None
+    eval_wall_seconds: float | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __getitem__(self, key: str) -> Any:
@@ -165,7 +167,7 @@ def _install_orjson_fallback() -> None:
     sys.modules["orjson"] = module
 
 
-def _load_solver(path: str) -> Any:
+def _load_candidate_definition(path: str) -> tuple[Any, Any | None, Any | None]:
     spec = importlib.util.spec_from_file_location("candidate_module", path)
     if spec is None or spec.loader is None:
         raise RuntimeError("could not create candidate module")
@@ -173,17 +175,16 @@ def _load_solver(path: str) -> Any:
     spec.loader.exec_module(module)
     solver_class = getattr(module, "Solver", None)
     if solver_class is not None:
-        return solver_class()
+        return module, solver_class, None
     solve = getattr(module, "solve", None)
     if callable(solve):
-        return module
+        return module, None, solve
     raise TypeError("candidate must define Solver.solve or top-level solve")
 
 
-def _solve_with(candidate: Any, problem: Any) -> Any:
-    if callable(getattr(candidate, "solve", None)):
-        return candidate.solve(problem)
-    return candidate.solve(problem)
+def _solve_definition(solver_class: Any | None, solve_function: Any | None, problem: Any) -> Any:
+    solver = solver_class() if solver_class is not None else None
+    return solver.solve(problem) if solver is not None else solve_function(problem)
 
 
 def _load_task(root: str, task_name: str) -> Any:
@@ -192,43 +193,66 @@ def _load_task(root: str, task_name: str) -> Any:
     return AlgoTuneLoader(root).load_task(task_name)
 
 
-def _candidate_run(source_path: str, algotune_root: str, task_name: str, n: int, seeds: tuple[int, ...]) -> dict[str, Any]:
+def _candidate_run(
+    source_path: str,
+    algotune_root: str,
+    task_name: str,
+    n: int,
+    seeds: tuple[int, ...],
+    warmup_runs: int,
+    timed_runs: int,
+) -> dict[str, Any]:
     started = time.perf_counter()
     try:
-        candidate = _load_solver(source_path)
+        _, solver_class, solve_function = _load_candidate_definition(source_path)
         task = _load_task(algotune_root, task_name)
     except SyntaxError as exc:
-        return {"valid": False, "status": "compile_error", "error": f"{exc.msg} at line {exc.lineno}", "peak_rss_kb": _peak_rss_kb()}
+        return {"valid": False, "status": "compile_error", "error": f"{exc.msg} at line {exc.lineno}", "peak_rss_kb": _peak_rss_kb(), "eval_wall_seconds": time.perf_counter() - started}
     except Exception as exc:
-        return {"valid": False, "status": "runtime_error", "error": f"{type(exc).__name__}: {exc}", "peak_rss_kb": _peak_rss_kb()}
+        return {"valid": False, "status": "runtime_error", "error": f"{type(exc).__name__}: {exc}", "peak_rss_kb": _peak_rss_kb(), "eval_wall_seconds": time.perf_counter() - started}
+
     seed_results = []
-    total_seconds = 0.0
     for seed in seeds:
         try:
             problem = task.generate_problem(n, random_seed=seed)
-            begin = time.perf_counter()
             try:
-                output = _solve_with(candidate, problem)
+                output = _solve_definition(solver_class, solve_function, problem)
             except Exception as exc:
-                return {"valid": False, "status": "runtime_error", "error": f"seed {seed}: {type(exc).__name__}: {exc}", "seed_results": seed_results, "seconds": total_seconds, "peak_rss_kb": _peak_rss_kb()}
-            elapsed = time.perf_counter() - begin
-            total_seconds += elapsed
+                return {"valid": False, "status": "runtime_error", "error": f"seed {seed}: {type(exc).__name__}: {exc}", "seed_results": seed_results, "peak_rss_kb": _peak_rss_kb(), "eval_wall_seconds": time.perf_counter() - started}
             if _contains_non_finite(output):
                 raise ValueError("candidate output contains NaN or infinite values")
             if not bool(task.is_solution(problem, output)):
                 raise ValueError("official is_solution returned false")
         except Exception as exc:
             seed_results.append({"seed": seed, "valid": False, "seconds": None, "error": str(exc)})
-            return {"valid": False, "status": "validation_failed", "error": f"seed {seed}: {exc}", "seed_results": seed_results, "seconds": total_seconds, "peak_rss_kb": _peak_rss_kb()}
-        seed_results.append({"seed": seed, "valid": True, "seconds": elapsed})
-    return {"valid": True, "status": "ok", "seed_results": seed_results, "seconds": total_seconds, "wall_seconds": time.perf_counter() - started, "peak_rss_kb": _peak_rss_kb()}
+            return {"valid": False, "status": "validation_failed", "error": f"seed {seed}: {exc}", "seed_results": seed_results, "peak_rss_kb": _peak_rss_kb(), "eval_wall_seconds": time.perf_counter() - started}
+        seed_results.append({"seed": seed, "valid": True, "seconds": None})
+
+    timing_problem = task.generate_problem(n, random_seed=seeds[0])
+    for _ in range(warmup_runs):
+        problem_input = copy.deepcopy(timing_problem)
+        _solve_definition(solver_class, solve_function, problem_input)
+    timings = []
+    for _ in range(timed_runs):
+        problem_input = copy.deepcopy(timing_problem)
+        begin = time.perf_counter()
+        _solve_definition(solver_class, solve_function, problem_input)
+        timings.append(time.perf_counter() - begin)
+    return {
+        "valid": True,
+        "status": "ok",
+        "seed_results": seed_results,
+        "timings_seconds": timings,
+        "eval_wall_seconds": time.perf_counter() - started,
+        "peak_rss_kb": _peak_rss_kb(),
+    }
 
 
 def _profile_run(source_path: str, algotune_root: str, task_name: str, n: int, seeds: tuple[int, ...]) -> dict[str, Any]:
     try:
         source_text = pathlib.Path(source_path).read_text()
         static = _static_dependencies(source_text)
-        candidate = _load_solver(source_path)
+        _, solver_class, solve_function = _load_candidate_definition(source_path)
         task = _load_task(algotune_root, task_name)
     except SyntaxError as exc:
         return {"valid": False, "status": "compile_error", "error": f"{exc.msg} at line {exc.lineno}"}
@@ -236,42 +260,41 @@ def _profile_run(source_path: str, algotune_root: str, task_name: str, n: int, s
         return {"valid": False, "status": "runtime_error", "error": f"{type(exc).__name__}: {exc}"}
 
     edges: set[tuple[str, str]] = set()
-    previous: list[str] = []
+    previous: list[tuple[str, str]] = []
 
     def trace(frame: Any, event: str, arg: Any) -> Any:
         if event == "call":
-            caller = previous[-1] if previous else "<module>"
-            callee = frame.f_code.co_name
-            edges.add((caller, callee))
+            callee = (str(frame.f_code.co_filename), frame.f_code.co_name)
+            if previous and (previous[-1][0] == source_path or callee[0] == source_path):
+                edges.add((previous[-1][1], callee[1]))
             previous.append(callee)
         elif event == "return" and previous:
             previous.pop()
         return trace
 
     seed_results = []
-    sys.setprofile(trace)
-    try:
-        for seed in seeds:
-            problem = task.generate_problem(n, random_seed=seed)
-            output = _solve_with(candidate, problem)
-            if _contains_non_finite(output) or not bool(task.is_solution(problem, output)):
-                seed_results.append({"seed": seed, "valid": False})
-                return {"valid": False, "status": "validation_failed", "error": f"seed {seed}: official is_solution returned false", "static": static, "call_edges": sorted(edges), "seed_results": seed_results}
-            seed_results.append({"seed": seed, "valid": True})
-    except Exception as exc:
-        return {"valid": False, "status": "runtime_error", "error": f"{type(exc).__name__}: {exc}", "static": static, "call_edges": sorted(edges)}
-    finally:
-        sys.setprofile(None)
+    for seed in seeds:
+        problem = task.generate_problem(n, random_seed=seed)
+        sys.setprofile(trace)
+        try:
+            output = _solve_definition(solver_class, solve_function, problem)
+        except Exception as exc:
+            return {"valid": False, "status": "runtime_error", "error": f"{type(exc).__name__}: {exc}", "static": static, "call_edges": sorted(edges)}
+        finally:
+            sys.setprofile(None)
+        if _contains_non_finite(output) or not bool(task.is_solution(problem, output)):
+            seed_results.append({"seed": seed, "valid": False})
+            return {"valid": False, "status": "validation_failed", "error": f"seed {seed}: official is_solution returned false", "static": static, "call_edges": sorted(edges), "seed_results": seed_results}
+        seed_results.append({"seed": seed, "valid": True})
 
     profiler = cProfile.Profile()
-    profiler.enable()
-    try:
-        candidate = _load_solver(source_path)
-        for seed in seeds:
-            problem = task.generate_problem(n, random_seed=seed)
-            _solve_with(candidate, problem)
-    finally:
-        profiler.disable()
+    for seed in seeds:
+        problem = task.generate_problem(n, random_seed=seed)
+        profiler.enable()
+        try:
+            _solve_definition(solver_class, solve_function, problem)
+        finally:
+            profiler.disable()
     stats = pstats.Stats(profiler)
     total_tottime = sum(value[2] for key, value in stats.stats.items() if str(key[0]) == source_path)
     functions = []
@@ -310,12 +333,12 @@ def _static_dependencies(source: str) -> dict[str, Any]:
     return {"functions": sorted(set(functions)), "read_attrs": sorted(read_attrs), "written_attrs": sorted(written_attrs), "global_reads": sorted(global_reads), "global_writes": sorted(global_writes), "uses_parallel": uses_parallel}
 
 
-def _run_process(mode: str, source_text: str, algotune_root: str, task_name: str, n: int, seeds: tuple[int, ...], timeout_seconds: float, cpu_cores: Iterable[int] | None, thread_env: dict[str, str]) -> dict[str, Any]:
+def _run_process(mode: str, source_text: str, algotune_root: str, task_name: str, n: int, seeds: tuple[int, ...], timeout_seconds: float, cpu_cores: Iterable[int] | None, thread_env: dict[str, str], warmup_runs: int = 0, timed_runs: int = 0) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="sandbox-profiler-") as temporary:
         source_path = pathlib.Path(temporary) / "candidate.py"
         output_path = pathlib.Path(temporary) / "result.json"
         source_path.write_text(source_text)
-        runner = [sys.executable, "-m", "synergy_opt.sandbox_profiler", "--worker", mode, str(source_path), algotune_root, task_name, str(n), ",".join(map(str, seeds)), str(output_path)]
+        runner = [sys.executable, "-m", "synergy_opt.sandbox_profiler", "--worker", mode, str(source_path), algotune_root, task_name, str(n), ",".join(map(str, seeds)), str(warmup_runs), str(timed_runs), str(output_path)]
         command = runner
         taskset_applied = False
         if cpu_cores and sys.platform.startswith("linux") and pathlib.Path("/usr/bin/taskset").exists():
@@ -341,28 +364,32 @@ def _run_process(mode: str, source_text: str, algotune_root: str, task_name: str
 
 
 def evaluate_candidate(candidate_source: str | os.PathLike[str], *, algotune_root: str | os.PathLike[str], task_name: str, n: int, seeds: tuple[int, ...] = DEFAULT_SEEDS, timeout_seconds: float = 30.0, warmup_runs: int = 2, timed_runs: int = 7, cpu_cores: Iterable[int] | None = None, thread_env: dict[str, str] | None = None, baseline_seconds: float | None = None) -> EvaluationResult:
-    """Evaluate one candidate using fresh children for every warmup/timed run."""
+    """Evaluate one candidate in one fresh child process.
+
+    The child validates every seed once, then reuses a pre-generated timing
+    problem for warmups and formal timings.  A separate call to this function
+    always creates a separate child process.
+    """
 
     source_text, display_name = load_candidate_source(candidate_source)
+    if not seeds:
+        raise ValueError("at least one seed is required")
+    if warmup_runs < 0 or timed_runs < 1:
+        raise ValueError("warmup_runs must be non-negative and timed_runs positive")
     environment = dict(DEFAULT_THREADS)
     if thread_env:
         environment.update({key: str(value) for key, value in thread_env.items()})
-    runs = []
-    for _ in range(warmup_runs + timed_runs):
-        run = _run_process("evaluate", source_text, str(algotune_root), task_name, n, tuple(seeds), timeout_seconds, cpu_cores, environment)
-        runs.append(run)
-        if not run.get("valid"):
-            break
-    timed = runs[warmup_runs:]
-    failed = next((run for run in runs if not run.get("valid")), None)
-    if failed:
-        return EvaluationResult(False, failed["status"], failed.get("error"), metadata={"candidate": display_name, "thread_env": environment, "cpu_cores": list(cpu_cores or ()), **failed.get("metadata", {})})
-    timings = [float(run["seconds"]) for run in timed]
+    run = _run_process("evaluate", source_text, str(algotune_root), task_name, n, tuple(seeds), timeout_seconds, cpu_cores, environment, warmup_runs, timed_runs)
+    metadata = {"candidate": display_name, "thread_env": environment, "cpu_cores": list(cpu_cores or ()), **run.get("metadata", {})}
+    if not run.get("valid"):
+        seed_results = [SeedResult(**item) for item in run.get("seed_results", [])]
+        return EvaluationResult(False, run["status"], run.get("error"), seed_results=seed_results, peak_rss_kb=run.get("peak_rss_kb"), eval_wall_seconds=run.get("eval_wall_seconds"), metadata=metadata)
+    timings = [float(value) for value in run["timings_seconds"]]
     median = statistics.median(timings)
     log_values = [math.log(value) for value in timings]
     log_se = statistics.stdev(log_values) / math.sqrt(len(log_values)) if len(log_values) > 1 else 0.0
     score = log_speedup(baseline_seconds, median) if baseline_seconds is not None else None
-    return EvaluationResult(True, "ok", seed_results=[SeedResult(**item) for item in timed[-1]["seed_results"]], timings_seconds=timings, median_seconds=median, log_time_se=log_se, baseline_seconds=baseline_seconds, speedup_score=score, peak_rss_kb=max(int(run.get("peak_rss_kb", 0)) for run in timed), metadata={"candidate": display_name, "thread_env": environment, "cpu_cores": list(cpu_cores or ()), "taskset_applied": all(run.get("metadata", {}).get("taskset_applied", False) for run in timed)})
+    return EvaluationResult(True, "ok", seed_results=[SeedResult(**item) for item in run["seed_results"]], timings_seconds=timings, median_seconds=median, log_time_se=log_se, baseline_seconds=baseline_seconds, speedup_score=score, peak_rss_kb=int(run.get("peak_rss_kb", 0)), eval_wall_seconds=float(run["eval_wall_seconds"]), metadata=metadata)
 
 
 def profile_candidate(candidate_source: str | os.PathLike[str], *, algotune_root: str | os.PathLike[str], task_name: str, n: int, seeds: tuple[int, ...] = DEFAULT_SEEDS, timeout_seconds: float = 30.0, cpu_cores: Iterable[int] | None = None, thread_env: dict[str, str] | None = None) -> ProfileResult:
@@ -379,21 +406,21 @@ def profile_candidate(candidate_source: str | os.PathLike[str], *, algotune_root
     return ProfileResult(True, "ok", functions=result.get("functions", []), call_edges=[tuple(edge) for edge in result.get("call_edges", [])], read_attrs=set(static.get("read_attrs", [])), written_attrs=set(static.get("written_attrs", [])), global_reads=set(static.get("global_reads", [])), global_writes=set(static.get("global_writes", [])), uses_parallel=bool(static.get("uses_parallel", False)), metadata={"candidate": display_name, "thread_env": environment, "cpu_cores": list(cpu_cores or ()), "taskset_applied": result.get("metadata", {}).get("taskset_applied", False)})
 
 
-def _worker_main(mode: str, source_path: str, algotune_root: str, task_name: str, n: int, seeds: tuple[int, ...], output_path: str) -> int:
+def _worker_main(mode: str, source_path: str, algotune_root: str, task_name: str, n: int, seeds: tuple[int, ...], warmup_runs: int, timed_runs: int, output_path: str) -> int:
     _install_orjson_fallback()
     sys.path.insert(0, str(pathlib.Path.cwd() / "src"))
-    result = _candidate_run(source_path, algotune_root, task_name, n, seeds) if mode == "evaluate" else _profile_run(source_path, algotune_root, task_name, n, seeds)
+    result = _candidate_run(source_path, algotune_root, task_name, n, seeds, warmup_runs, timed_runs) if mode == "evaluate" else _profile_run(source_path, algotune_root, task_name, n, seeds)
     pathlib.Path(output_path).write_text(json.dumps(result))
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--worker", nargs=7)
+    parser.add_argument("--worker", nargs=9)
     args = parser.parse_args()
     if args.worker:
-        mode, source, root, task, n, seeds, output = args.worker
-        return _worker_main(mode, source, root, task, int(n), tuple(int(seed) for seed in seeds.split(",") if seed), output)
+        mode, source, root, task, n, seeds, warmup_runs, timed_runs, output = args.worker
+        return _worker_main(mode, source, root, task, int(n), tuple(int(seed) for seed in seeds.split(",") if seed), int(warmup_runs), int(timed_runs), output)
     return 0
 
 

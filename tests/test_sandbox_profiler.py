@@ -85,6 +85,7 @@ class SandboxProfilerTests(unittest.TestCase):
         self.assertGreater(result.speedup_score, 0)
         self.assertGreater(result.median_seconds, 0)
         self.assertGreaterEqual(result.log_time_se, 0)
+        self.assertGreater(result.eval_wall_seconds, result.median_seconds)
 
     def test_profile_finds_one_time_auxiliary_initialization(self) -> None:
         source = textwrap.dedent(
@@ -105,6 +106,24 @@ class SandboxProfilerTests(unittest.TestCase):
         self.assertTrue(auxiliary)
         self.assertEqual(auxiliary[0]["ncalls"], 1)
         self.assertGreaterEqual(auxiliary[0]["tottime"], 0)
+        self.assertIn(("__init__", "_build_aux_table"), result.call_edges)
+        self.assertFalse(any(edge[0] == "generate_problem" or edge[1] == "generate_problem" for edge in result.call_edges))
+        self.assertFalse(any(edge[0] == "is_solution" or edge[1] == "is_solution" for edge in result.call_edges))
+
+    def test_solver_initialization_is_inside_timing_window(self) -> None:
+        source = textwrap.dedent(
+            """
+            import time
+            class Solver:
+                def __init__(self):
+                    time.sleep(0.03)
+                def solve(self, problem):
+                    return {'answer': problem['value'] * 2}
+            """
+        )
+        result = self.evaluate(source, warmup_runs=0, timed_runs=2)
+        self.assertTrue(result.valid)
+        self.assertGreater(result.median_seconds, 0.025)
 
     def test_peak_memory_isolated_between_children(self) -> None:
         large = "_payload = None\ndef solve(problem):\n    global _payload\n    _payload = bytearray(256 * 1024 * 1024)\n    return {'answer': problem['value'] * 2}\n"
