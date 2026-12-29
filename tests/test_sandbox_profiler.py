@@ -145,7 +145,8 @@ class SandboxProfilerTests(unittest.TestCase):
 
     @unittest.skipUnless(
         (Path(__file__).parents[1] / "external" / "AlgoTune").is_dir()
-        and importlib.util.find_spec("numpy") is not None,
+        and importlib.util.find_spec("numpy") is not None
+        and importlib.util.find_spec("networkx") is not None,
         "official AlgoTune integration dependencies are unavailable",
     )
     def test_stage_a_real_task_smoke(self) -> None:
