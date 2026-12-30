@@ -68,7 +68,7 @@ def _wall(result: Any) -> float:
 
 
 def _probe(combo: Any, scale: str) -> Any:
-    probes = _get(combo, "probe_results", {}) or {}
+    probes = _get(combo, "probe_results", None) or _get(combo, "scales", {}) or {}
     return probes.get(scale)
 
 

@@ -147,6 +147,12 @@ class Solver:
         cost = evaluate_filter_against_oracle("Filter_3_Single10", [valley, ordinary], K=1, oracle_all_combos_full_wall_seconds=4.0)
         self.assertAlmostEqual(cost.filter_eval_seconds, 0.6 + 2.0)
 
+    def test_probe_reads_scales_alias(self) -> None:
+        from synergy_opt.conservative_filters import _probe
+
+        result = evaluation(0.25, wall=0.2, n=10)
+        self.assertIs(_probe({"scales": {"n_10": result}}, "n_10"), result)
+
     def test_low_risk_reserve_channel(self) -> None:
         risky = CandidatePatch("R", "core_compute", "blind", "", evaluation_results={"n_full": evaluation(0.3)}, metadata={"speedup_score": -0.1, "rss_delta_kb": 100000})
         safe1 = CandidatePatch("S1", "cache_reuse", "blind", "", evaluation_results={"n_full": evaluation(0.9)}, metadata={"speedup_score": 0.4})

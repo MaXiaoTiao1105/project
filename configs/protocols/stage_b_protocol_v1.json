@@ -1,0 +1,646 @@
+{
+  "protocol_id": "stage_b_protocol_v1",
+  "algotune_commit": "dff9914c10800c7a031c9e8c3d4d1c8cd1b38906",
+  "eval_seeds": [
+    101,
+    202,
+    303
+  ],
+  "diagnostic_smoke_seed": 42,
+  "timing_protocol": {
+    "micro_scales": {
+      "scales": [
+        "n_3",
+        "n_10",
+        "n_30"
+      ],
+      "warmup_runs": 1,
+      "timed_runs": 3,
+      "timeout_seconds": 90
+    },
+    "full_scale": {
+      "scale": "n_full",
+      "warmup_runs": 2,
+      "timed_runs": 7,
+      "timeout_seconds": 120
+    },
+    "isolation": {
+      "fresh_process_per_candidate_scale": true,
+      "taskset_required": true,
+      "thread_env": {
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "NUMEXPR_NUM_THREADS": "1"
+      }
+    }
+  },
+  "generator_spec": {
+    "model": "gpt-6.1-terra",
+    "wire_api": "responses",
+    "reasoning_effort": "high",
+    "max_output_tokens": 16384,
+    "max_repair_attempts": 1
+  },
+  "task_splits": {
+    "stage_a_debug": [
+      {
+        "task": "articulation_points",
+        "category": "general",
+        "source": "external/AlgoTune/AlgoTuneTasks/articulation_points/articulation_points.py",
+        "n_scales": {
+          "n_3": 31,
+          "n_10": 102,
+          "n_30": 307,
+          "n_full": 1024
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "pagerank",
+        "category": "block_parallel",
+        "source": "external/AlgoTune/AlgoTuneTasks/pagerank/pagerank.py",
+        "n_scales": {
+          "n_3": 61,
+          "n_10": 205,
+          "n_30": 614,
+          "n_full": 2048
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "lqr",
+        "category": "general",
+        "source": "external/AlgoTune/AlgoTuneTasks/lqr/lqr.py",
+        "n_scales": {
+          "n_3": 4,
+          "n_10": 13,
+          "n_30": 38,
+          "n_full": 128
+        },
+        "scales_valid": true
+      }
+    ],
+    "stage_b_stress": {
+      "batch_1": [
+        {
+          "task": "generalized_eigenvectors_real",
+          "category": "workset_memory",
+          "source": "external/AlgoTune/AlgoTuneTasks/generalized_eigenvectors_real/generalized_eigenvectors_real.py",
+          "n_scales": {
+            "n_3": 23,
+            "n_10": 77,
+            "n_30": 230,
+            "n_full": 768
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "minimum_spanning_tree",
+          "category": "fixed_initialization",
+          "source": "external/AlgoTune/AlgoTuneTasks/minimum_spanning_tree/minimum_spanning_tree.py",
+          "n_scales": {
+            "n_3": 15,
+            "n_10": 51,
+            "n_30": 154,
+            "n_full": 512
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "edge_expansion",
+          "category": "fixed_initialization",
+          "source": "external/AlgoTune/AlgoTuneTasks/edge_expansion/edge_expansion.py",
+          "n_scales": {
+            "n_3": 61,
+            "n_10": 205,
+            "n_30": 614,
+            "n_full": 2048
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "stable_matching",
+          "category": "input_sensitive",
+          "source": "external/AlgoTune/AlgoTuneTasks/stable_matching/stable_matching.py",
+          "n_scales": {
+            "n_3": 61,
+            "n_10": 205,
+            "n_30": 614,
+            "n_full": 2048
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "ode_nbodyproblem",
+          "category": "input_sensitive",
+          "source": "external/AlgoTune/AlgoTuneTasks/ode_nbodyproblem/ode_nbodyproblem.py",
+          "n_scales": {
+            "n_3": 2,
+            "n_10": 3,
+            "n_30": 5,
+            "n_full": 16
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "graph_global_efficiency",
+          "category": "block_parallel",
+          "source": "external/AlgoTune/AlgoTuneTasks/graph_global_efficiency/graph_global_efficiency.py",
+          "n_scales": {
+            "n_3": 31,
+            "n_10": 102,
+            "n_30": 307,
+            "n_full": 1024
+          },
+          "scales_valid": true
+        }
+      ],
+      "batch_2": [
+        {
+          "task": "generalized_eigenvectors_complex",
+          "category": "workset_memory",
+          "source": "external/AlgoTune/AlgoTuneTasks/generalized_eigenvectors_complex/generalized_eigenvectors_complex.py",
+          "n_scales": {
+            "n_3": 12,
+            "n_10": 38,
+            "n_30": 115,
+            "n_full": 384
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "fft_convolution",
+          "category": "workset_memory",
+          "source": "external/AlgoTune/AlgoTuneTasks/fft_convolution/fft_convolution.py",
+          "n_scales": {
+            "n_3": 7864,
+            "n_10": 26214,
+            "n_30": 78643,
+            "n_full": 262144
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "kernel_density_estimation",
+          "category": "fixed_initialization",
+          "source": "external/AlgoTune/AlgoTuneTasks/kernel_density_estimation/kernel_density_estimation.py",
+          "n_scales": {
+            "n_3": 2,
+            "n_10": 3,
+            "n_30": 10,
+            "n_full": 32
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "max_flow_min_cost",
+          "category": "input_sensitive",
+          "source": "external/AlgoTune/AlgoTuneTasks/max_flow_min_cost/max_flow_min_cost.py",
+          "n_scales": {
+            "n_3": 2,
+            "n_10": 6,
+            "n_30": 19,
+            "n_full": 64
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "communicability",
+          "category": "block_parallel",
+          "source": "external/AlgoTune/AlgoTuneTasks/communicability/communicability.py",
+          "n_scales": {
+            "n_3": 3,
+            "n_10": 10,
+            "n_30": 29,
+            "n_full": 96
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "dijkstra_from_indices",
+          "category": "block_parallel",
+          "source": "external/AlgoTune/AlgoTuneTasks/dijkstra_from_indices/dijkstra_from_indices.py",
+          "n_scales": {
+            "n_3": 61,
+            "n_10": 205,
+            "n_30": 614,
+            "n_full": 2048
+          },
+          "scales_valid": true
+        }
+      ],
+      "all": [
+        {
+          "task": "generalized_eigenvectors_real",
+          "category": "workset_memory",
+          "source": "external/AlgoTune/AlgoTuneTasks/generalized_eigenvectors_real/generalized_eigenvectors_real.py",
+          "n_scales": {
+            "n_3": 23,
+            "n_10": 77,
+            "n_30": 230,
+            "n_full": 768
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "minimum_spanning_tree",
+          "category": "fixed_initialization",
+          "source": "external/AlgoTune/AlgoTuneTasks/minimum_spanning_tree/minimum_spanning_tree.py",
+          "n_scales": {
+            "n_3": 15,
+            "n_10": 51,
+            "n_30": 154,
+            "n_full": 512
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "edge_expansion",
+          "category": "fixed_initialization",
+          "source": "external/AlgoTune/AlgoTuneTasks/edge_expansion/edge_expansion.py",
+          "n_scales": {
+            "n_3": 61,
+            "n_10": 205,
+            "n_30": 614,
+            "n_full": 2048
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "stable_matching",
+          "category": "input_sensitive",
+          "source": "external/AlgoTune/AlgoTuneTasks/stable_matching/stable_matching.py",
+          "n_scales": {
+            "n_3": 61,
+            "n_10": 205,
+            "n_30": 614,
+            "n_full": 2048
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "ode_nbodyproblem",
+          "category": "input_sensitive",
+          "source": "external/AlgoTune/AlgoTuneTasks/ode_nbodyproblem/ode_nbodyproblem.py",
+          "n_scales": {
+            "n_3": 2,
+            "n_10": 3,
+            "n_30": 5,
+            "n_full": 16
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "graph_global_efficiency",
+          "category": "block_parallel",
+          "source": "external/AlgoTune/AlgoTuneTasks/graph_global_efficiency/graph_global_efficiency.py",
+          "n_scales": {
+            "n_3": 31,
+            "n_10": 102,
+            "n_30": 307,
+            "n_full": 1024
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "generalized_eigenvectors_complex",
+          "category": "workset_memory",
+          "source": "external/AlgoTune/AlgoTuneTasks/generalized_eigenvectors_complex/generalized_eigenvectors_complex.py",
+          "n_scales": {
+            "n_3": 12,
+            "n_10": 38,
+            "n_30": 115,
+            "n_full": 384
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "fft_convolution",
+          "category": "workset_memory",
+          "source": "external/AlgoTune/AlgoTuneTasks/fft_convolution/fft_convolution.py",
+          "n_scales": {
+            "n_3": 7864,
+            "n_10": 26214,
+            "n_30": 78643,
+            "n_full": 262144
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "kernel_density_estimation",
+          "category": "fixed_initialization",
+          "source": "external/AlgoTune/AlgoTuneTasks/kernel_density_estimation/kernel_density_estimation.py",
+          "n_scales": {
+            "n_3": 2,
+            "n_10": 3,
+            "n_30": 10,
+            "n_full": 32
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "max_flow_min_cost",
+          "category": "input_sensitive",
+          "source": "external/AlgoTune/AlgoTuneTasks/max_flow_min_cost/max_flow_min_cost.py",
+          "n_scales": {
+            "n_3": 2,
+            "n_10": 6,
+            "n_30": 19,
+            "n_full": 64
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "communicability",
+          "category": "block_parallel",
+          "source": "external/AlgoTune/AlgoTuneTasks/communicability/communicability.py",
+          "n_scales": {
+            "n_3": 3,
+            "n_10": 10,
+            "n_30": 29,
+            "n_full": 96
+          },
+          "scales_valid": true
+        },
+        {
+          "task": "dijkstra_from_indices",
+          "category": "block_parallel",
+          "source": "external/AlgoTune/AlgoTuneTasks/dijkstra_from_indices/dijkstra_from_indices.py",
+          "n_scales": {
+            "n_3": 61,
+            "n_10": 205,
+            "n_30": 614,
+            "n_full": 2048
+          },
+          "scales_valid": true
+        }
+      ]
+    },
+    "stage_c_general": [
+      {
+        "task": "least_squares",
+        "category": "block_parallel",
+        "source": "external/AlgoTune/AlgoTuneTasks/least_squares/least_squares.py",
+        "n_scales": {
+          "n_3": 3932,
+          "n_10": 13107,
+          "n_30": 39322,
+          "n_full": 131072
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "ode_hodgkinhuxley",
+        "category": "input_sensitive",
+        "source": "external/AlgoTune/AlgoTuneTasks/ode_hodgkinhuxley/ode_hodgkinhuxley.py",
+        "n_scales": {
+          "n_3": 2,
+          "n_10": 6,
+          "n_30": 19,
+          "n_full": 64
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "ode_seirs",
+        "category": "input_sensitive",
+        "source": "external/AlgoTune/AlgoTuneTasks/ode_seirs/ode_seirs.py",
+        "n_scales": {
+          "n_3": 123,
+          "n_10": 410,
+          "n_30": 1229,
+          "n_full": 4096
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "pde_burgers1d",
+        "category": "general",
+        "source": "external/AlgoTune/AlgoTuneTasks/pde_burgers1d/pde_burgers1d.py",
+        "n_scales": {
+          "n_3": 2,
+          "n_10": 3,
+          "n_30": 5,
+          "n_full": 16
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "ode_fitzhughnagumo",
+        "category": "input_sensitive",
+        "source": "external/AlgoTune/AlgoTuneTasks/ode_fitzhughnagumo/ode_fitzhughnagumo.py",
+        "n_scales": {
+          "n_3": 2,
+          "n_10": 3,
+          "n_30": 10,
+          "n_full": 32
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "ode_lotkavolterra",
+        "category": "input_sensitive",
+        "source": "external/AlgoTune/AlgoTuneTasks/ode_lotkavolterra/ode_lotkavolterra.py",
+        "n_scales": {
+          "n_3": 8,
+          "n_10": 26,
+          "n_30": 77,
+          "n_full": 256
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "ode_lorenz96_nonchaotic",
+        "category": "input_sensitive",
+        "source": "external/AlgoTune/AlgoTuneTasks/ode_lorenz96_nonchaotic/ode_lorenz96_nonchaotic.py",
+        "n_scales": {
+          "n_3": 492,
+          "n_10": 1638,
+          "n_30": 4915,
+          "n_full": 16384
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "ode_stiff_vanderpol",
+        "category": "input_sensitive",
+        "source": "external/AlgoTune/AlgoTuneTasks/ode_stiff_vanderpol/ode_stiff_vanderpol.py",
+        "n_scales": {
+          "n_3": 2,
+          "n_10": 3,
+          "n_30": 10,
+          "n_full": 32
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "graph_isomorphism",
+        "category": "block_parallel",
+        "source": "external/AlgoTune/AlgoTuneTasks/graph_isomorphism/graph_isomorphism.py",
+        "n_scales": {
+          "n_3": 8,
+          "n_10": 26,
+          "n_30": 77,
+          "n_full": 256
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "procrustes",
+        "category": "general",
+        "source": "external/AlgoTune/AlgoTuneTasks/procrustes/procrustes.py",
+        "n_scales": {
+          "n_3": 31,
+          "n_10": 102,
+          "n_30": 307,
+          "n_full": 1024
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "graph_laplacian",
+        "category": "block_parallel",
+        "source": "external/AlgoTune/AlgoTuneTasks/graph_laplacian/graph_laplacian.py",
+        "n_scales": {
+          "n_3": 1966,
+          "n_10": 6554,
+          "n_30": 19661,
+          "n_full": 65536
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "pca",
+        "category": "general",
+        "source": "external/AlgoTune/AlgoTuneTasks/pca/pca.py",
+        "n_scales": {
+          "n_3": 2,
+          "n_10": 3,
+          "n_30": 10,
+          "n_full": 32
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "shortest_path_dijkstra",
+        "category": "block_parallel",
+        "source": "external/AlgoTune/AlgoTuneTasks/shortest_path_dijkstra/shortest_path_dijkstra.py",
+        "n_scales": {
+          "n_3": 23,
+          "n_10": 77,
+          "n_30": 230,
+          "n_full": 768
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "eigenvectors_complex",
+        "category": "workset_memory",
+        "source": "external/AlgoTune/AlgoTuneTasks/eigenvectors_complex/eigenvectors_complex.py",
+        "n_scales": {
+          "n_3": 15,
+          "n_10": 51,
+          "n_30": 154,
+          "n_full": 512
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "rotate_2d",
+        "category": "general",
+        "source": "external/AlgoTune/AlgoTuneTasks/rotate_2d/rotate_2d.py",
+        "n_scales": {
+          "n_3": 61,
+          "n_10": 205,
+          "n_30": 614,
+          "n_full": 2048
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "rbf_interpolation",
+        "category": "general",
+        "source": "external/AlgoTune/AlgoTuneTasks/rbf_interpolation/rbf_interpolation.py",
+        "n_scales": {
+          "n_3": 8,
+          "n_10": 26,
+          "n_30": 77,
+          "n_full": 256
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "sparse_lowest_eigenvectors_posdef",
+        "category": "workset_memory",
+        "source": "external/AlgoTune/AlgoTuneTasks/sparse_lowest_eigenvectors_posdef/sparse_lowest_eigenvectors_posdef.py",
+        "n_scales": {
+          "n_3": 61,
+          "n_10": 205,
+          "n_30": 614,
+          "n_full": 2048
+        },
+        "scales_valid": true
+      },
+      {
+        "task": "lti_simulation",
+        "category": "general",
+        "source": "external/AlgoTune/AlgoTuneTasks/lti_simulation/lti_simulation.py",
+        "n_scales": {
+          "n_3": 983,
+          "n_10": 3277,
+          "n_30": 9830,
+          "n_full": 32768
+        },
+        "scales_valid": true
+      }
+    ]
+  },
+  "patch_contract": {
+    "blind_pool_per_task": 6,
+    "axes": [
+      "input_representation_helper",
+      "core_algorithm_loop",
+      "vectorization_and_batch_algebra",
+      "buffer_preallocation_and_reuse",
+      "pruning_and_fast_path",
+      "chunking_and_locality"
+    ],
+    "single_axis_atomic": true,
+    "no_full_rewrite": true,
+    "targeted_pool": {
+      "natural_upstream_max": 2,
+      "explicit_upstream_if_none": 1,
+      "downstream_per_upstream": 2
+    }
+  },
+  "combination_rules": {
+    "max_per_task": 36,
+    "blind_pairs": "all valid blind pairs",
+    "targeted_pairs": "upstream with valid patches plus targeted downstream pairs",
+    "triple_combinations_max": 6,
+    "merge_order": [
+      "ast_disjoint",
+      "git_three_way",
+      "llm_fusion"
+    ],
+    "quick_validation": "n_3 with eval_seeds"
+  },
+  "filter_protocol": {
+    "k_values": [
+      2,
+      3,
+      4,
+      6
+    ],
+    "bh_alpha": 0.05,
+    "min_effect_delta_g": 0.048790164169432,
+    "report_raw_combo_faster_than_best_single": true,
+    "pass_lines": {
+      "total_cost_ratio_max": 0.35,
+      "champion_recall_min": 0.85,
+      "normalized_speedup_regret_max": 0.05,
+      "high_gain_false_rejection_rate_max": 0.15
+    }
+  }
+}

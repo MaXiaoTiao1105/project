@@ -1,0 +1,9 @@
+{
+  "protocol_registry_version": 1,
+  "protocols": {
+    "stage_b_protocol_v1": {
+      "path": "configs/protocols/stage_b_protocol_v1.json",
+      "sha256": "078f01d33856c39400470b2cd7921ee729e0f720cab2f96491d6cbd860641272"
+    }
+  }
+}
